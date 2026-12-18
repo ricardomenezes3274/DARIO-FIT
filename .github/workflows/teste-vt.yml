@@ -1,0 +1,17 @@
+name: Teste do cardápio do VT
+on:
+  push:
+    paths: [.github/workflows/teste-vt.yml]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: O VT responde?
+        run: |
+          curl -sS -m 30 -o menu.json -w 'cardapio %{http_code} %{size_download} bytes %{time_total}s\n' 'https://apps.students.vt.edu/menus/API/MenuAtLocation.php?locationNum=15&dtdate=12/10/2026'
+          jq -e '[.meals[].mealName]' menu.json
+          curl -sS -g -m 30 -o nutri.json -w 'nutricao %{http_code} %{size_download} bytes %{time_total}s\n' 'https://apps.students.vt.edu/menus/API/NutritiveReport.php?items=165004*8*1'
+          jq -e '.recipes | length' nutri.json

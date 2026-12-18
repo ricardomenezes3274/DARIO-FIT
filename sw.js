@@ -5,7 +5,7 @@
 importScripts('versao.js');
 const CACHE = 'dario-fit-v' + self.VERSAO;
 const ARQUIVOS = [
-  './', 'index.html', 'style.css', 'manifest.webmanifest', 'versao.js', 'dados.js', 'motivacao.js', 'evolucao.js', 'colar.js', 'cardapio.js', 'app.js',
+  './', 'index.html', 'style.css', 'manifest.webmanifest', 'manifest-iphone.webmanifest', 'nuvem.js', 'sync.js', 'versao.js', 'dados.js', 'motivacao.js', 'evolucao.js', 'colar.js', 'cardapio.js', 'app.js',
   'icone-192.png', 'icone-512.png', 'icone-maskable-512.png',
 ];
 

@@ -314,3 +314,12 @@ h3 { font-size: 16px; margin: 18px 0 6px; }
 .legenda .risco { width: 18px; height: 2px; background: #fff; } .legenda .roxo { width: 12px; height: 12px; border-radius: 3px; background: #9b7bff; }
 .atalhos { margin-bottom: 14px; }
 .peso { margin: 8px 0 4px; } .peso b { font-size: 26px; font-weight: 900; margin-right: 6px; }
+
+/* Conta e troca de app */
+input[type=email], input[type=password] {
+  width: 100%; min-width: 0; height: 52px; border: 1px solid transparent; border-radius: 14px;
+  background: var(--campo); color: var(--texto); font: inherit; font-size: 17px; padding: 0 12px;
+}
+#outro-app { display: block; width: fit-content; margin: calc(10px + env(safe-area-inset-top)) auto -8px; padding: 12px 20px; border-radius: 24px; background: var(--campo); color: var(--texto); font-weight: 700; font-size: 15px; text-decoration: none; }
+#outro-app[hidden] { display: none; }
+#outro-app:not([hidden]) + main { padding-top: 14px; }

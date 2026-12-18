@@ -10,7 +10,10 @@ App de dieta que funciona no celular, instala como aplicativo e abre sem interne
 2. Toque nos três pontinhos e em **Adicionar à tela inicial** (ou **Instalar app**).
 3. Abra pelo ícone.
 
-Seus registros ficam só no celular. Exporte um backup em Ajustes uma vez por semana.
+Sem entrar na conta, seus registros ficam só no celular. Com a conta, ficam também na sua nuvem privada.
+De vez em quando, exporte um backup em Ajustes, por segurança.
+
+
 
 ## Ligação com o Dario Bombado
 
@@ -34,4 +37,6 @@ Um programa no computador busca o cardápio a cada 3 horas e grava na branch `da
 | `evolucao.js` | gráficos, ranking, resumo semanal |
 | `cardapio.js` | cardápio do dia |
 | `colar.js` | leitura das linhas `DF\|` |
+| `nuvem.js` | endereço da nuvem e o que é sincronizado |
+| `sync.js` | sincronização entre celulares (igual nos dois apps) |
 | `app.js` | telas e botões |

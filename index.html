@@ -7,12 +7,14 @@
   <meta name="description" content="Meu app pessoal de dieta">
   <title>Dario Fit</title>
   <link rel="manifest" href="manifest.webmanifest">
+  <script>if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.querySelector('link[rel=manifest]').href = 'manifest-iphone.webmanifest';</script>
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <!-- O conteúdo de cada tela é montado pelo app.js dentro deste <main> -->
+  <a id="outro-app" href="#" hidden>💪 Ir para Treino</a>
   <main id="app"></main>
 
   <button id="nova" data-a="trocar-versao" hidden>✨ Nova versão pronta. Toque para atualizar.</button>
@@ -34,6 +36,9 @@
   <script src="evolucao.js"></script>
   <script src="colar.js"></script>
   <script src="cardapio.js"></script>
+  <script src="nuvem.js"></script>
+  <script src="sync.js"></script>
   <script src="app.js"></script>
+  <script>ligarOutroApp(); iniciarSync();</script>
 </body>
 </html>

@@ -289,14 +289,14 @@ function telaAjustes() {
   return `<header class="topo"><h1>Ajustes</h1></header>
     <section class="card"><h2>🎯 Metas do dia</h2><p class="suave">Mudar aqui vale de hoje em diante. Os dias passados não mudam.<br>${S ? '🔗 Ligado ao Dario Bombado: o treino do dia escolhe a meta.' : 'Sem dados do Dario Bombado ainda: de segunda a sexta vale a meta de treino. Abra o app de treino uma vez para ligar os dois.'}</p>
       <div class="grade">${campo('treino', 'kcal com treino')}${campo('descanso', 'kcal descanso')}${campo('prot', 'Proteína (g)')}</div></section>
-    ${cartoesCardapio()}<section class="card"><h2>💾 Backup</h2>
-      <p class="suave" style="margin:6px 0 14px">Seus dados ficam só neste celular. Exporte uma vez por semana e guarde no Google Drive.</p>
+    ${cartoesCardapio()}${cartaoConta()}<section class="card"><h2>💾 Backup</h2>
+      <p class="suave" style="margin:6px 0 14px">${syncLigado() && lerConta() ? 'Com a conta conectada, seus dados já ficam na nuvem. O backup é uma segurança extra.' : 'Seus dados ficam só neste celular. Exporte uma vez por semana e guarde no Google Drive.'}</p>
       <p style="margin-bottom:12px">Último backup: ${D.ultimoBackup ? dataBR(D.ultimoBackup) : 'nunca'}</p>
       <button class="btn forte" data-a="exportar">Exportar dados</button><button class="btn" data-a="importar">Importar backup</button>
       <input id="arquivo" type="file" accept=".json,application/json" hidden></section>
     <section class="card"><h2>📲 Instalar no celular</h2>${instalado() ? '<p class="suave">O app já está instalado neste aparelho.</p>'
     : pedidoInstalar ? '<button class="btn forte" data-a="instalar" style="margin-top:12px">Instalar app</button>'
-      : '<p class="suave">No Chrome do Android, toque nos três pontinhos e em "Adicionar à tela inicial" ou "Instalar app".</p>'}</section>
+      : TEXTO_INSTALAR}</section>
     <p class="suave" style="text-align:center;margin-bottom:10px">Dario Fit, versão ${self.VERSAO}</p><button class="btn" data-a="procurar-versao">🔄 Procurar atualização</button>`;
 }
 
@@ -308,10 +308,7 @@ addEventListener('appinstalled', () => { pedidoInstalar = null; avisar('App inst
 function exportar() {
   D.ultimoBackup = iso();
   salvar();
-  const url = URL.createObjectURL(new Blob([JSON.stringify(D, null, 2)], { type: 'application/json' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: `dario-fit-${iso()}.json` });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  guardarArquivo(`dario-fit-${iso()}.json`, JSON.stringify(D, null, 2));
   desenhar();
   avisar('Backup baixado. Guarde no Google Drive!', 'bom');
 }
@@ -322,7 +319,7 @@ async function importar(arquivo) {
   } catch (e) {
     return avisar('Este arquivo não é um backup do Dario Fit. Nada foi alterado.', 'ruim');
   }
-  if (!(await perguntar('Substituir seus dados?', `O backup tem ${novo.registros.length} registros, ${novo.itens.length} itens e ${novo.combos.length} combos.\nTudo que está no app agora será trocado por ele.`, 'Importar'))) return;
+  if (!(await perguntar('Substituir seus dados?', `O backup tem ${novo.registros.length} registros, ${novo.itens.length} itens e ${novo.combos.length} combos.\nTudo que está no app agora será trocado por ele${syncLigado() && lerConta() ? ', também nos seus outros celulares' : ''}.`, 'Importar'))) return;
   const antes = D;
   D = novo;
   if (!salvar()) { D = antes; return; }
@@ -449,6 +446,8 @@ const ACOES = {
   'confirmar-previa': confirmarPrevia,
   'cancelar-previa': () => { previa = null; desenhar(true); },
   desfazer: () => { const f = desfazer; desfazer = null; f?.(); avisar('Desfeito.'); },
+  'sync-agora': () => sincronizar(),
+  'sair-conta': sairConta,
   exportar,
   importar: () => $('#arquivo').click(),
   instalar: async () => { const p = pedidoInstalar; pedidoInstalar = null; await p?.prompt(); desenhar(); },

@@ -174,6 +174,7 @@ function carregar() {
     return conferir(JSON.parse(txt));
   } catch (e) {
     localStorage.setItem(CHAVE + '-com-erro', txt); // não joga fora o que não conseguiu ler
+    localStorage.removeItem(CHAVE); localStorage.removeItem(CHAVE + '-sync'); // com a conta conectada, baixa tudo da nuvem de novo
     return dadosPadrao();
   }
 }
@@ -181,6 +182,7 @@ function salvar() {
   if (D.dias[iso()]) D.dias[iso()] = metaDe(iso()); // a meta de hoje acompanha o treino e os ajustes
   try {
     localStorage.setItem(CHAVE, JSON.stringify(D));
+    depoisDeSalvar();
     return true;
   } catch (e) {
     avisar('Não consegui salvar! Exporte um backup em Ajustes.', 'ruim');

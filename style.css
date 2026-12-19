@@ -323,3 +323,34 @@ input[type=email], input[type=password] {
 #outro-app { display: block; width: fit-content; margin: calc(10px + env(safe-area-inset-top)) auto -8px; padding: 12px 20px; border-radius: 24px; background: var(--campo); color: var(--texto); font-weight: 700; font-size: 15px; text-decoration: none; }
 #outro-app[hidden] { display: none; }
 #outro-app:not([hidden]) + main { padding-top: 14px; }
+
+/* Selo, etiquetas, água e nota (versão 1.2) */
+.selo { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 8px; border-radius: 8px; font-size: 14px; font-style: normal; font-weight: 900; line-height: 1; color: #101326; vertical-align: 1px; }
+.s-A { background: #22d07a; } .s-B { background: #b4dc3c; } .s-C { background: #ffb02e; } .s-D { background: #ff6b76; }
+.dica-troca { border: 2px solid var(--bom); background: #143029; gap: 10px; margin: 0 0 12px; }
+.dica-troca .selo { margin: 0 2px 0 4px; }
+#aviso button.sim { background: #0f7d4c; color: #fff; }
+.editor-tags summary small { flex: 1; text-align: right; font-weight: 400; font-size: 14px; color: var(--suave); }
+.tag-grupo, dialog .tag-grupo { margin: 10px 0 6px; font-size: 14px; color: var(--suave); }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tags button { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 2px solid transparent; background: var(--campo); font-size: 15px; font-weight: 600; }
+.tags button[aria-pressed=true] { color: #101326; } .tags button[aria-pressed=true]::before { content: "✓ "; }
+.tags.boa [aria-pressed=true] { background: #22d07a; } .tags.meio [aria-pressed=true] { background: #ffc531; } .tags.ma [aria-pressed=true] { background: #ff8d96; }
+.agua .op-cab p b { font-size: 24px; font-weight: 900; } .agua .op-cab p { color: var(--suave); } .agua .op-cab b { color: var(--texto); }
+.agua .barra { height: 18px; border-radius: 9px; } .agua .barra i { background: var(--gelo); transition: width .5s cubic-bezier(.2, .9, .3, 1); }
+.agua-bt { display: grid; grid-template-columns: 1fr 1fr 52px; gap: 8px; margin-top: 12px; }
+.agua-bt button { min-height: 56px; padding: 4px; border-radius: 16px; background: #1668bd; color: #fff; font-weight: 700; } .agua-bt button:active { transform: scale(.96); }
+.agua-bt small { display: block; font-weight: 400; font-size: 13px; } .agua-bt .menos { background: var(--campo); font-size: 26px; } .agua-bt button:disabled { opacity: .35; }
+.parte-nota { border-top: 1px solid var(--linha); padding: 10px 0; margin: 0 !important; }
+.parte-nota summary { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; min-height: 48px; align-content: center; }
+.parte-nota summary > span:first-child::after { content: " ▾"; color: var(--suave); } .parte-nota[open] summary > span:first-child::after { content: " ▴"; }
+.parte-nota .barra { grid-column: 1 / -1; display: block; height: 10px; }
+.parte-nota p { margin: 8px 0 0; font-size: 15px; }
+.parte-nota ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.parte-nota li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 15px; } .parte-nota li small { display: block; color: var(--suave); font-size: 13px; } .parte-nota li b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.micro .barra { height: 10px; } .micro .barra i { background: #8f95bd; } .micro b { white-space: nowrap; }
+.micro.bom .barra i { background: var(--bom); } .micro.atencao .barra i { background: var(--atencao); } .micro.ruim .barra i { background: var(--ruim); }
+.micro.bom span small { color: var(--bom); } .micro.atencao span small { color: var(--atencao); } .micro.ruim span small { color: var(--ruim-txt); }
+.micro .cob { grid-column: 1 / -1; margin-top: 4px; font-size: 13px; }
+.alerta-cab { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-bottom: 10px; } .alerta-cab em { font-style: normal; font-size: 14px; color: var(--suave); } .alerta-cab em.on { color: var(--bom); font-weight: 700; }
+.rodape, dialog .rodape { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--suave); }

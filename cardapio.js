@@ -14,7 +14,7 @@ const VALE = 3600e3;                     // depois de 1 h confere se há versão
 /* ---------- Guardar no celular ---------- */
 // C = { data, hora (da busca no VT), lido, menus, nutri }
 // menus[lugar] = { refs: [[nome da refeição, [posições]]], pratos: [{ id, porcao, un, nome, secao, desc }] }
-// nutri["id*porcao"] = [kcal, proteína, carbo, gordura], ou 0 quando o VT não informa
+// nutri["id*porcao"] = [kcal, proteína, carbo, gordura, fibra, açúcar adicionado, sódio, ferro, vitamina C, vitamina D], ou 0 quando o VT não informa
 let C = { data: '', hora: 0, lido: 0, menus: {}, nutri: {} };
 try {
   const c = JSON.parse(localStorage.getItem(CHAVE_CARD));
@@ -57,10 +57,9 @@ function pratosDe(lugar, ref) {
   for (const [nome, l] of m.refs) { const r = refsDoNome(nome); if (todas || !r.length || r.includes(ref)) l.forEach((i) => pos.add(i)); }
   return [...pos].map((i) => {
     const p = m.pratos[i], n = C.nutri[chaveNutri(p)];
-    return { ...p, i, lugar, kcal: n ? n[0] : null, p: n ? n[1] : 0, c: n ? n[2] : 0, g: n ? n[3] : 0 };
+    return { ...p, i, lugar, kcal: n ? n[0] : null, p: n ? n[1] : 0, c: n ? n[2] : 0, g: n ? n[3] : 0, ...(n && n.length > 4 ? { x: extrasDaLista(n.slice(4)) || undefined } : {}) };
   });
 }
-const limpo = (s) => semAcento(s).replace(/['’`´]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const porcaoTxt = (p) => `${p.porcao} ${p.un.toLowerCase().replace('ounces', 'oz').replace('ozl', 'oz')}`;
 
 // O que você não come (em português) -> como aparece no cardápio
@@ -137,13 +136,13 @@ function montarPratos(pratos, alvo, lugar, ref) {
   for (const p of pratos) {
     const x = papel(p, ref), n = limpo(p.nome);
     // marca aqui o que a conta usa milhares de vezes
-    if (x) g[x].push({ ...p, n, verde: x === 'verdura' || x === 'fruta', bonus: (ehFavorito(p.nome) ? 5 : 0) + (GOSTA.test(n) ? 4 : 0), balcao: limpo(p.secao).split(' ')[0] });
+    if (x) g[x].push({ ...p, n, verde: x === 'verdura' || x === 'fruta', q: limita(qualidade(p)?.n ?? 0, -5, 5), bonus: (ehFavorito(p.nome) ? 5 : 0) + (GOSTA.test(n) ? 4 : 0), balcao: limpo(p.secao).split(' ')[0] });
   }
   const usar = (p, q) => ({ ...p, qtd: q });
   // quantas porções faz sentido pegar: pedaços de até 2 oz podem repetir
   const pequeno = (p) => /oz/i.test(p.un) && valorPorcao(p.porcao) <= 2 && !/bacon/.test(p.n);
   const qtds = (p) => (pequeno(p) ? (p.p <= 6 ? [2, 3, 4] : [1, 2, 3, 4]) : p.p <= 45 && p.kcal <= 450 ? [1, 2] : [1]);
-  const bom = (p) => p.p * 4 - Math.max(0, p.g * 9 - p.kcal * 0.4) + p.bonus * 15;
+  const bom = (p) => p.p * 4 - Math.max(0, p.g * 9 - p.kcal * 0.4) + p.bonus * 15 + p.q * 12;
   const principais = g.principal.sort((a, b) => bom(b) - bom(a)).slice(0, 18).flatMap((p) => qtds(p).map((q) => usar(p, q)));
   const lados = g.acompanha.sort((a, b) => a.g / a.kcal - a.bonus / 10 - (b.g / b.kcal - b.bonus / 10)).slice(0, 10).flatMap((p) => (p.kcal <= 320 ? [1, 2] : [1]).map((q) => usar(p, q)));
   const duplas = [[]];
@@ -155,13 +154,13 @@ function montarPratos(pratos, alvo, lugar, ref) {
   for (const v of verdes) for (const b of bebidas) extras.push([...v, ...b]);
 
   const nota = (l) => {
-    let k = 0, pr = 0, gd = 0, verde = 0, bonus = 0, repete = 0;
-    for (const x of l) { k += x.kcal * x.qtd; pr += x.p * x.qtd; gd += x.g * x.qtd; if (x.verde) verde = 6; bonus += x.bonus; if (x.qtd > 2 && !/yogurt/.test(x.n)) repete += 3; }
+    let k = 0, pr = 0, gd = 0, verde = 0, bonus = 0, repete = 0, qual = 0;
+    for (const x of l) { k += x.kcal * x.qtd; pr += x.p * x.qtd; gd += x.g * x.qtd; if (x.verde) verde = 6; bonus += x.bonus; qual += x.q * x.kcal * x.qtd; if (x.qtd > 2 && !/yogurt/.test(x.n)) repete += 3; }
     let balcoes = 1; // fora do D2, cada balcão é uma fila
     if (lugar !== 'D2') for (let i = 1; i < l.length; i++) if (l[i].balcao !== l[0].balcao) balcoes++;
     return 100 - (Math.abs(k - alvo.k) / alvo.k) * (k > alvo.k ? 85 : 60) - (Math.max(0, alvo.p - pr) / alvo.p) * 70
       - (Math.max(0, pr - alvo.p * 1.5) / alvo.p) * 15 - Math.max(0, (gd * 9) / (k || 1) - 0.35) * 50
-      + verde + Math.min(12, bonus) - (balcoes - 1) * 7 - l.length * 1.5 - repete;
+      + verde + (qual / (k || 1)) * 5 + Math.min(12, bonus) - (balcoes - 1) * 7 - l.length * 1.5 - repete;
   };
   const melhores = new Map(); // principal + 1º acompanhamento -> melhor combinação
   for (const pr of principais.length ? principais : [null]) {
@@ -188,7 +187,7 @@ let lugarCard = 'D2', refCard = null, modoCard = 'lista', buscaCard = '', tudoCa
 const refCardAtual = () => refCard || refeicaoDaHora();
 
 // Itens pré-cadastrados no mesmo formato, para quando não há cardápio do dia
-const reserva = (lugar, ref) => D.itens.filter((e) => e.lugar === lugar && (e.quando === 'sempre' || (e.quando === 'cafe') === (ref === 'cafe')))
+const reserva = (lugar, ref) => todosItens().filter((e) => e.lugar === lugar && (e.quando === 'sempre' || (e.quando === 'cafe') === (ref === 'cafe')))
   .map((e) => ({ ...e, desc: '', secao: e.lugar, porcao: '1', un: 'porção', cadastrado: true, nome: e.id === 'achoco' ? 'Milk, Chocolate' : e.nome, mostra: e.nome }));
 const nomePrato = (p) => p.mostra || p.nome;
 const nomeRegistro = (p) => (p.cadastrado ? p.mostra : `${p.nome} (${porcaoTxt(p)})`);
@@ -219,7 +218,7 @@ function listaPratos(pratos) {
   const l = pratos.filter((p) => palavras.every((x) => acha(limpo(`${nomePrato(p)} ${p.secao}`), x))).sort((a, b) => (b.kcal !== null) - (a.kcal !== null) || b.p - a.p);
   const ver = tudoCard || palavras.length ? l : l.slice(0, 30);
   pratosNaTela = ver;
-  return `<section class="card">${ver.map((p, i) => `<div class="item ${naoComo(p) ? 'nao' : ''}"><button data-a="abrir-prato" data-i="${i}"><b>${ehFavorito(nomePrato(p)) ? '⭐ ' : ''}${esc(nomePrato(p))}</b><small>${p.cadastrado ? '' : `${esc(porcaoTxt(p))} · `}${p.kcal === null ? 'sem dados de nutrição' : resumoMacros(p)}${naoComo(p) ? ' · 🚫 não como' : ''}</small></button>
+  return `<section class="card">${ver.map((p, i) => `<div class="item ${naoComo(p) ? 'nao' : ''}"><button data-a="abrir-prato" data-i="${i}"><b>${selo(p)}${ehFavorito(nomePrato(p)) ? '⭐ ' : ''}${esc(nomePrato(p))}</b><small>${p.cadastrado ? '' : `${esc(porcaoTxt(p))} · `}${p.kcal === null ? 'sem dados de nutrição' : resumoMacros(p)}${naoComo(p) ? ' · 🚫 não como' : ''}</small></button>
     ${p.kcal === null ? '' : `<button class="mais" data-a="add-prato" data-i="${i}" aria-label="Registrar 1 ${esc(nomePrato(p))}">+</button>`}</div>`).join('') || '<p>Nenhum prato com esse nome.</p>'}</section>
     ${l.length > ver.length ? `<button class="btn" data-a="tudo-card">Mostrar todos os ${l.length}</button>` : ''}`;
 }
@@ -233,13 +232,13 @@ function telaAgora(pratos, ref) {
     ${fraco ? `<section class="card alerta"><h2>Pouca opção no ${lugarCard}</h2><p class="suave">O que tem aqui hoje não completa esta refeição. Tente outro lugar.</p></section>` : ''}${opcoesCard.map((o, i) => {
     const fp = a.fp - o.t.p, fk = a.fk - o.t.kcal;
     return `<section class="card ${i || fraco ? '' : 'bom'}"><div class="op-cab"><h2>${i || fraco ? `Opção ${i + 1}` : '👑 Melhor opção'}</h2><p class="suave">${resumoMacros(o.t)}</p></div>
-      ${o.l.map((p) => `<div class="linha-op"><span>${p.qtd === 1 ? '' : `<b>${fmtQtd(p.qtd)}×</b> `}${ehFavorito(nomePrato(p)) ? '⭐ ' : ''}${esc(nomePrato(p))}<small>${p.cadastrado ? '' : `${esc(porcaoTxt(p))} · ${esc(p.secao)}`}</small></span><em>${fmt(p.p * p.qtd)} g</em></div>`).join('')}
+      ${o.l.map((p) => `<div class="linha-op"><span>${p.qtd === 1 ? '' : `<b>${fmtQtd(p.qtd)}×</b> `}${selo(p)}${ehFavorito(nomePrato(p)) ? '⭐ ' : ''}${esc(nomePrato(p))}<small>${p.cadastrado ? '' : `${esc(porcaoTxt(p))} · ${esc(p.secao)}`}</small></span><em>${fmt(p.p * p.qtd)} g</em></div>`).join('')}
       <p class="suave" style="margin:10px 0">Depois: ${fp > 0.5 ? `faltam ${fmt(fp)} g` : 'proteína batida ✓'} e ${fk > 0 ? `${fmt(fk)} kcal` : 'calorias na meta ✓'}.</p>
       <button class="btn ${i ? '' : 'forte ok'}" data-a="usar-opcao" data-i="${i}">Registrar esta</button></section>`;
   }).join('')}`;
 }
 
-const paraRegistro = (p) => ({ nome: nomeRegistro(p), lugar: p.lugar, kcal: p.kcal, p: p.p, c: p.c, g: p.g, qtd: p.qtd ?? 1, id: p.cadastrado ? p.id : '' });
+const paraRegistro = (p) => ({ nome: nomeRegistro(p), lugar: p.lugar, kcal: p.kcal, p: p.p, c: p.c, g: p.g, qtd: p.qtd ?? 1, id: p.cadastrado ? p.id : '', tags: tagsDe(p), x: p.x });
 function registrarPratos(lista, ref, txt) {
   dia = iso(); // o cardápio é sempre o de hoje
   const ids = registrar(lista.map(paraRegistro), { data: dia, ref, fonte: 'cardapio' });
@@ -247,14 +246,19 @@ function registrarPratos(lista, ref, txt) {
 }
 async function abrirPrato(p) {
   const temNumero = p.kcal !== null, fav = ehFavorito(nomePrato(p));
+  const tags = tagsDe(p), troca = temNumero ? sugerirTroca(p, refCardAtual()) : null;
   porcaoAberta = temNumero ? p : null;
-  const pr = abrirDialogo(`<h2>${esc(nomePrato(p))}</h2><p>${esc(p.desc || '')}${p.desc ? '\n' : ''}${esc(p.lugar)}${p.cadastrado ? '' : ` · ${esc(p.secao)} · porção: ${esc(porcaoTxt(p))}`}${temNumero ? `\nCarbo ${fmt(p.c, 1)} g · gordura ${fmt(p.g, 1)} g` : '\nO VT não informa a nutrição deste prato.'}</p>
-    ${temNumero ? `${campoQtd(1)}<label>Refeição<select id="f-ref">${opcoesRef(refCardAtual())}</select></label><button class="btn forte centro" data-r="ok">Registrar</button>` : ''}
-    ${fav ? '' : '<button class="btn centro" data-r="fav">⭐ Avisar quando tiver</button>'}<button class="btn centro" data-r="">Fechar</button>`, (x) => x !== 'ok' || lerQtd() !== null);
+  const pr = abrirDialogo(`<h2>${selo(p)}${esc(nomePrato(p))}</h2><p>${esc(p.desc || '')}${p.desc ? '\n' : ''}${esc(p.lugar)}${p.cadastrado ? '' : ` · ${esc(p.secao)} · porção: ${esc(porcaoTxt(p))}`}${temNumero ? `\nCarbo ${fmt(p.c, 1)} g · gordura ${fmt(p.g, 1)} g${textoExtras(p)}` : '\nO VT não informa a nutrição deste prato.'}</p>
+    ${dicaTroca(troca)}${temNumero ? `${campoQtd(1)}<label>Refeição<select id="f-ref">${opcoesRef(refCardAtual())}</select></label><button class="btn forte centro" data-r="ok">Registrar</button>` : ''}
+    ${campoTags(tags, '<button class="btn centro" data-r="tags">💾 Salvar etiquetas</button>')}${fav ? '' : '<button class="btn centro" data-r="fav">⭐ Avisar quando tiver</button>'}<button class="btn centro" data-r="">Fechar</button>`, (x) => x !== 'ok' || lerQtd() !== null);
   if (temNumero) mostrarQtd();
   const v = await pr;
   porcaoAberta = null;
-  if (v === 'ok') registrarPratos([{ ...p, qtd: lerQtd() }], $('#f-ref').value, nomePrato(p));
+  if (v === 'troca') return abrirTroca(troca, refCardAtual());
+  const novas = lerTags(), mudou = !mesmasTags(novas, tags);
+  if (mudou && (v === 'ok' || v === 'tags')) { guardarTagsPrato(p, novas); salvar(); }
+  if (v === 'tags') { desenhar(); return avisar('Etiquetas salvas!', 'bom'); }
+  if (v === 'ok') registrarPratos([{ ...p, tags: novas, qtd: lerQtd() }], $('#f-ref').value, nomePrato(p));
   if (v === 'fav') { D.favoritos.push(nomePrato(p)); salvar(); desenhar(); avisar('Favorito salvo! Aviso no Hoje quando tiver.', 'bom'); }
 }
 

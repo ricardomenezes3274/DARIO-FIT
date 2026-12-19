@@ -11,8 +11,8 @@ const MOLDE = {
   chave: 'dario-fit-dados',   // o mesmo valor de CHAVE
   outro: ['../DARIO-BOMBADO/', '../treino/'],
   listas: { registros: 'id' },
-  mapas: ['dias', 'fome', 'medalhas'],
-  conjuntos: [],
+  mapas: ['dias', 'fome', 'medalhas', 'agua', 'tagsPratos'],
+  conjuntos: ['itensApagados'],
   campos: ['metas', 'itens', 'combos', 'favoritos', 'naoComo', 'resumoVisto'],
   // Busca o treino do dia e o peso que o Dario Bombado mandou de outro celular
   depois: async (uid, token) => {

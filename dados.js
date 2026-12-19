@@ -7,6 +7,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const novoId = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const limpo = (s) => semAcento(s).replace(/['’`´]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const limita = (n, a, b) => Math.min(b, Math.max(a, n));
 const r1 = (n) => Math.round(n * 10) / 10;
 const fmt = (n, casas = 0) => n.toLocaleString('pt-BR', { maximumFractionDigits: casas });
@@ -111,10 +112,13 @@ function dadosPadrao() {
       combo('c5', "Jantar JP's", 'jantar', ['cajun', 1], ['wild', 1], ['redskin', 1], ['brocwe', 1]),
       combo('c6', 'Jantar D2', 'jantar', ['lemonherb', 1], ['pilaf', 1], ['brocd2', 1]),
     ],
-    registros: [], // o que você comeu: { id, data, hora, ref, lugar, nome, qtd, kcal, p, c, g, nota, fonte, item }
+    registros: [], // o que você comeu: { id, data, hora, ref, lugar, nome, qtd, kcal, p, c, g, nota, fonte, item, tags?, x? }
     dias: {},      // meta que valia em cada dia, para não mudar o passado quando você editar as metas
     favoritos: ["Za'atar Chicken", 'Rotisserie Chicken', 'Turkey Sausage', 'Cajun Chicken'], // avisa no Hoje
     naoComo: ['ovo', 'banana', 'bagel', 'pasta de amendoim'],
+    agua: {},        // água bebida, em ml: { 'data|aparelho': 1500 }
+    tagsPratos: {},  // etiquetas que você mudou em pratos do cardápio: { nome: [etiquetas] }
+    itensApagados: [], // itens novos (etiquetas.js) que você apagou
     fome: {},        // fome depois de cada refeição: { data: { cafe: 1 a 5 } }
     medalhas: {},    // medalha: data em que foi conquistada
     resumoVisto: '', // última semana cujo resumo abriu sozinho
@@ -135,26 +139,31 @@ function conferir(d) {
   const n = (v, a, b, pad) => (typeof v === 'number' && isFinite(v) ? limita(v, a, b) : pad);
   const lista = (x) => x.filter((e) => e && typeof e === 'object');
   const macros = (e) => ({ kcal: n(e.kcal, 0, 9999, 0), p: n(e.p, 0, 999, 0), c: n(e.c, 0, 999, 0), g: n(e.g, 0, 999, 0) });
+  // etiquetas e nutrientes extras só aparecem quando existem: registro antigo continua idêntico e não conta como mudança
+  const extra = (e) => { const x = limparExtras(e.x); return { ...(Array.isArray(e.tags) ? { tags: limparTags(e.tags) } : {}), ...(x ? { x } : {}) }; };
   const qtd = (v) => n(v, 0.1, 20, 1);
   const ref = (v) => (Object.hasOwn(REFEICOES, v) ? v : 'lanche');
 
   p.metas = { treino: n(d.metas.treino, 1000, 8000, 2950), descanso: n(d.metas.descanso, 1000, 8000, 2700), prot: n(d.metas.prot, 30, 500, 150) };
   p.itens = lista(d.itens).map((e) => ({
     id: String(e.id || novoId()), nome: String(e.nome || 'Item'), lugar: String(e.lugar || LUGAR_MEU),
-    quando: ['cafe', 'refeicao'].includes(e.quando) ? e.quando : 'sempre', ...macros(e),
+    quando: ['cafe', 'refeicao'].includes(e.quando) ? e.quando : 'sempre', ...macros(e), ...extra(e),
   }));
-  const ids = new Set(p.itens.map((e) => e.id));
+  if (Array.isArray(d.itensApagados)) p.itensApagados = [...new Set(d.itensApagados.map(String))].filter((id) => ITENS_NOVOS.some((e) => e.id === id));
+  const ids = new Set(todosItens(p).map((e) => e.id));
   p.combos = lista(d.combos).map((c) => ({
     id: String(c.id || novoId()), nome: String(c.nome || 'Combo'), ref: ref(c.ref),
     itens: lista(Array.isArray(c.itens) ? c.itens : []).filter((x) => ids.has(x.item) || x.nome)
-      .map((x) => (ids.has(x.item) ? { item: x.item, qtd: qtd(x.qtd) } : { nome: String(x.nome), lugar: String(x.lugar || LUGAR_MEU), ...macros(x), qtd: qtd(x.qtd) })),
+      .map((x) => (ids.has(x.item) ? { item: x.item, qtd: qtd(x.qtd) } : { nome: String(x.nome), lugar: String(x.lugar || LUGAR_MEU), ...macros(x), ...extra(x), qtd: qtd(x.qtd) })),
   })).filter((c) => c.itens.length);
   p.registros = lista(d.registros).filter((r) => dataValida(r.data)).map((r) => ({
     id: String(r.id || novoId()), data: r.data, hora: /^\d{2}:\d{2}$/.test(r.hora) ? r.hora : '12:00', ref: ref(r.ref),
     lugar: String(r.lugar || ''), nome: String(r.nome || 'Refeição'), qtd: qtd(r.qtd), ...macros(r),
-    nota: String(r.nota || ''), fonte: ['item', 'combo', 'analise', 'cardapio'].includes(r.fonte) ? r.fonte : 'item', item: String(r.item || ''),
+    nota: String(r.nota || ''), fonte: ['item', 'combo', 'analise', 'cardapio'].includes(r.fonte) ? r.fonte : 'item', item: String(r.item || ''), ...extra(r),
   }));
-  for (const k in d.dias || {}) if (dataValida(k) && d.dias[k]) p.dias[k] = { kcal: n(d.dias[k].kcal, 1000, 8000, 2950), prot: n(d.dias[k].prot, 30, 500, 150) };
+  for (const k in d.dias || {}) if (dataValida(k) && d.dias[k]) p.dias[k] = { kcal: n(d.dias[k].kcal, 1000, 8000, 2950), prot: n(d.dias[k].prot, 30, 500, 150), ...(d.dias[k].agua > 0 ? { agua: n(d.dias[k].agua, 500, 10000, 3000) } : {}) };
+  for (const k in d.agua || {}) if (/^\d{4}-\d{2}-\d{2}\|[a-z0-9]{1,12}$/.test(k) && dataValida(k.slice(0, 10)) && n(d.agua[k], 0, 20000, 0) > 0) p.agua[k] = n(d.agua[k], 0, 20000, 0);
+  for (const k in d.tagsPratos || {}) if (Array.isArray(d.tagsPratos[k]) && k === limpo(k) && k) p.tagsPratos[k] = limparTags(d.tagsPratos[k]);
   for (const k of ['favoritos', 'naoComo']) if (Array.isArray(d[k])) p[k] = d[k].map((x) => String(x).trim().slice(0, 60)).filter(Boolean);
   for (const k in d.fome || {}) {
     if (!dataValida(k) || !d.fome[k]) continue;
@@ -163,9 +172,21 @@ function conferir(d) {
   }
   for (const m of MEDALHAS_IDS) if (dataValida(d.medalhas?.[m])) p.medalhas[m] = d.medalhas[m];
   p.resumoVisto = dataValida(d.resumoVisto) ? d.resumoVisto : '';
-  p.ultimoBackup =dataValida(d.ultimoBackup) ? d.ultimoBackup : '';
+  p.ultimoBackup = dataValida(d.ultimoBackup) ? d.ultimoBackup : '';
   return p;
 }
+
+// Quem vem da 1.1 baixa a nuvem inteira mais uma vez: a versão antiga jogava fora
+// fibra e etiquetas dos registros que chegavam do outro celular. Nada daqui é apagado.
+function receberDeNovo() {
+  try {
+    if (localStorage.getItem(CHAVE + '-formato') === '2') return;
+    const n = JSON.parse(localStorage.getItem(CHAVE + '-sync'));
+    if (n?.itens) { n.cursor = null; localStorage.setItem(CHAVE + '-sync', JSON.stringify(n)); }
+    localStorage.setItem(CHAVE + '-formato', '2');
+  } catch (e) { /* segue com o que tem */ }
+}
+receberDeNovo();
 
 function carregar() {
   const txt = localStorage.getItem(CHAVE);
@@ -198,14 +219,14 @@ const MACROS = ['kcal', 'p', 'c', 'g'];
 // Soma registros ou itens, já multiplicando pela quantidade
 const somar = (lista) => lista.reduce((t, r) => { for (const k of MACROS) t[k] += r[k] * (r.qtd ?? 1); return t; }, { kcal: 0, p: 0, c: 0, g: 0 });
 const registrosDe = (data) => D.registros.filter((r) => r.data === data);
-const acharItem = (id) => D.itens.find((e) => e.id === id);
+const acharItem = (id) => todosItens().find((e) => e.id === id);
 // Um pedaço do combo aponta para um item da lista, ou traz os próprios números
 const parteCombo = (x) => ({ ...(x.item ? acharItem(x.item) : x), qtd: x.qtd });
 
 // diaDeTreino() fica em motivacao.js: vem do app de treino, ou do dia da semana
 function metaDe(data) {
   if (data < iso() && D.dias[data]) return D.dias[data];
-  return { kcal: diaDeTreino(data) ? D.metas.treino : D.metas.descanso, prot: D.metas.prot };
+  return { kcal: diaDeTreino(data) ? D.metas.treino : D.metas.descanso, prot: D.metas.prot, agua: treinoDe(data).tipo === 'treino+corrida' ? PERFIL_SAUDE.metas.aguaTreinoCorrida : PERFIL_SAUDE.metas.agua };
 }
 // Refeição mais provável pela hora
 function refeicaoDaHora(d = new Date()) {
@@ -215,9 +236,10 @@ function refeicaoDaHora(d = new Date()) {
 
 function registrar(lista, { data, ref, fonte }) {
   const agora = new Date(), hora = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
-  const novos = lista.map((x) => ({
+  const novos = lista.map((x) => ({ // etiquetas e extras ficam copiados: mudar o item depois não muda o passado
     id: novoId(), data, hora, ref: x.ref || ref, lugar: x.lugar || '', nome: x.nome, qtd: x.qtd ?? 1,
     kcal: x.kcal, p: x.p, c: x.c, g: x.g, nota: x.nota || '', fonte, item: fonte === 'analise' ? '' : x.id || '',
+    tags: [...tagsDe(x)], ...(Object.keys(extrasDe(x)).length ? { x: { ...extrasDe(x) } } : {}),
   }));
   D.registros.push(...novos);
   D.dias[data] = metaDe(data);

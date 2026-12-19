@@ -17,7 +17,7 @@ function dadosSemana(seg) {
   const lugares = {};
   for (const x of com) for (const l of new Set(x.regs.filter((r) => r.lugar && r.lugar !== LUGAR_MEU).map((r) => `${r.ref}|${r.lugar}`))) { const n = l.slice(l.indexOf('|') + 1); lugares[n] = (lugares[n] || 0) + 1; }
   return {
-    seg, fim, dias, n: com.length, kcal: mediaDe(base, (x) => x.t.kcal), p: mediaDe(base, (x) => x.t.p), nota: Math.round(mediaDe(base, (x) => x.nota)),
+    seg, fim, dias, base, n: com.length, kcal: mediaDe(base, (x) => x.t.kcal), p: mediaDe(base, (x) => x.t.p), nota: Math.round(mediaDe(base, (x) => x.nota)),
     melhor: [...base].sort((a, b) => b.nota - a.nota || b.t.p - a.t.p)[0] || null,
     lugar: Object.entries(lugares).sort((a, b) => b[1] - a[1])[0] || null,
     livres: livresDaSemana(seg), seq: sequenciaProt(fim < iso() ? fim : iso()).atual,
@@ -79,7 +79,7 @@ function cartaoPeso() {
     ? `<p class="peso"><b>${fmt(p.kg, 1)} kg</b> ${p.sinal ? `${p.sinal} · ` : ''}${p.t}</p><p class="suave">${p.dica}${p.data ? ` Última pesagem: ${dataBR(p.data)}.` : ''}</p>`
     : '<p class="suave">Registre seu peso na aba Corpo do Dario Bombado e ele aparece aqui sozinho.</p>'}</section>`;
 }
-const telaEvolucao = () => `<header class="topo"><h1>Evolução</h1></header>${cartaoSemana()}
+const telaEvolucao = () => `<header class="topo"><h1>Evolução</h1></header>${cartaoSemana()}${cartaoMicros()}
   <div class="grade dois atalhos"><button class="btn" data-a="aba" data-v="medalhas">🏅 Medalhas</button><button class="btn" data-a="aba" data-v="resumos">🎬 Resumos</button></div>
   ${cartaoPeso()}${cartaoRanking()}${cartaoFome()}${cartaoMediasFome()}`;
 

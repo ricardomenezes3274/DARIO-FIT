@@ -37,7 +37,7 @@ function pesoTreino() {
 }
 
 /* ============================================================
-   NOTA DO DIA, SEQUÊNCIA DE PROTEÍNA E REFEIÇÕES LIVRES
+   SEQUÊNCIA DE PROTEÍNA E REFEIÇÕES LIVRES (a nota fica em nota.js)
    Nada disso é salvo: é sempre calculado dos registros.
    ============================================================ */
 const PROT_STREAK = 140;   // gramas para o dia contar na sequência
@@ -49,15 +49,6 @@ const temLivre = (regs) => regs.some((r) => r.ref === 'livre');
 const refeicoesFeitas = (regs) => Math.min(3, PRINCIPAIS.filter((k) => regs.some((r) => r.ref === k)).length + (temLivre(regs) ? 1 : 0));
 const diaFechado = (data, regs) => data < iso() || regs.some((r) => r.ref === 'jantar') || refeicoesFeitas(regs) === 3;
 
-// 50 de proteína + 30 de calorias + 20 de refeições. null se não registrou nada.
-function notaDo(data, regs = registrosDe(data)) {
-  if (!regs.length) return null;
-  const t = somar(regs), m = metaDe(data), desvio = Math.abs(t.kcal / m.kcal - 1);
-  const prot = 50 * Math.min(1, t.p / m.prot);
-  const kcal = 30 * (desvio <= 0.1 + 1e-9 ? 1 : Math.max(0, 1 - (desvio - 0.1) / 0.4)); // cheia até ±10%, zero a ±50%
-  const refs = (20 * refeicoesFeitas(regs)) / 3;
-  return { total: Math.round(prot + kcal + refs), prot, kcal, refs };
-}
 const corNota = (n) => (n >= 80 ? 'bom' : n >= 60 ? 'atencao' : 'ruim');
 
 function porDia() {
@@ -95,11 +86,6 @@ function placarDia() {
     <button data-a="livre" class="${l > LIVRES_SEMANA ? 'ruim' : l === LIVRES_SEMANA ? 'atencao' : ''}"><b>🍔 ${l}/${LIVRES_SEMANA}</b><span>livres usadas</span></button></section>
     ${l > LIVRES_SEMANA ? `<section class="card ruim"><h2>🚨 ${l} refeições livres nesta semana</h2><p class="suave">O limite é ${LIVRES_SEMANA}. Até domingo, volte para o básico: frango, arroz e legume.</p></section>` : ''}`;
 }
-function verNota() {
-  const n = notaDo(dia), linha = (nome, v, max) => `<div class="linha-nota"><span>${nome}</span><b>${fmt(v)}/${max}</b><div class="barra"><i style="width:${(v / max) * 100}%"></i></div></div>`;
-  return abrirDialogo(`<h2>Nota do dia: ${n.total}</h2>${linha('🍗 Proteína', n.prot, 50)}${linha('🔥 Calorias (cheia até 10% da meta)', n.kcal, 30)}${linha('🍽️ Café, almoço e jantar', n.refs, 20)}
-    <p style="margin-top:14px">80 ou mais é verde, de 60 a 79 amarelo, abaixo disso vermelho.</p><button class="btn centro" data-r="">Fechar</button>`);
-}
 async function formLivre() {
   const l = livresDaSemana(segundaDe(dia));
   const v = await abrirDialogo(`<h2>🍔 Refeição livre</h2><p>${l >= LIVRES_SEMANA ? `Você já usou as ${LIVRES_SEMANA} desta semana. Esta passa do limite.` : `${l} de ${LIVRES_SEMANA} usadas nesta semana. Ela não quebra sua sequência de proteína.`}</p>
@@ -127,7 +113,7 @@ function mediaFome(ini, fim) {
 function cartaoFome() {
   const l = Object.entries(mediaFome(somaDias(iso(), -6), iso())).filter(([, x]) => x.n >= 2 && x.m <= 2);
   return l.map(([k, x]) => {
-    const e = D.itens.filter((i) => (i.quando === 'sempre' || (i.quando === 'cafe') === (k === 'cafe')) && i.kcal <= 320 && i.p >= 8).sort((a, b) => b.p - a.p)[0];
+    const e = todosItens().filter((i) => (i.quando === 'sempre' || (i.quando === 'cafe') === (k === 'cafe')) && i.kcal <= 320 && i.p >= 8).sort((a, b) => b.p + (qualidade(b)?.n ?? 0) * 2 - a.p - (qualidade(a)?.n ?? 0) * 2)[0];
     return `<section class="card alerta"><h2>😕 Seu ${REFEICOES[k].nome.toLowerCase()} está deixando fome</h2><p class="suave">Média ${fmt(x.m, 1)} de 5 nos últimos 7 dias. Aumente essa refeição${e ? `, por exemplo com ${esc(e.nome)} (${fmt(e.kcal)} kcal, ${fmt(e.p)} g)` : ''}.</p></section>`;
   }).join('');
 }

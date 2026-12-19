@@ -1,6 +1,6 @@
 'use strict';
 
-let aba = 'hoje';          // hoje | registrar | cardapio | evolucao | medalhas | resumos | ajustes
+let aba = 'hoje';          // hoje | registrar | cardapio | evolucao | medalhas | resumos | ajustes | perfil
 let dia = iso();           // dia que está na tela (dá para voltar e corrigir)
 let hojeVisto = iso();
 let modoReg = 'itens';     // itens | combos | colar
@@ -30,8 +30,8 @@ function sugestoes(faltaK, faltaP) {
   const cafe = refAtual() === 'cafe';
   const pontos = (e) => (faltaP > 0
     ? (Math.min(e.p, faltaP) / faltaP) * 100 - Math.max(0, e.kcal - Math.max(faltaK, 0)) / 8 - e.g * 0.4
-    : -Math.abs(faltaK - e.kcal) / 5 - e.g);
-  const cand = D.itens.filter((e) => e.quando === 'sempre' || (e.quando === 'cafe') === cafe)
+    : -Math.abs(faltaK - e.kcal) / 5 - e.g) + (qualidade(e)?.n ?? 0) * 5;
+  const cand = todosItens().filter((e) => e.quando === 'sempre' || (e.quando === 'cafe') === cafe)
     .filter((e) => (faltaP > 0 ? e.p >= Math.min(8, faltaP) : e.kcal >= 60 && e.kcal <= faltaK + 100))
     .map((e) => ({ e, n: pontos(e) })).sort((a, b) => b.n - a.n).map((x) => x.e);
   // um por lugar primeiro, e sempre uma opção de qualquer hora (achocolatado, iogurte)
@@ -60,14 +60,14 @@ function cartaoFalta(t, m) {
 }
 
 function telaHoje() {
-  const regs = registrosDe(dia), t = somar(regs), m = metaDe(dia), hoje = dia === iso();
+  const regs = registrosDe(dia), t = somar(regs), m = metaDe(dia), hoje = dia === iso(), x = somarExtras(regs);
   const peso = hoje && pesoTreino(), prox = refAtual(), rapidos = hoje ? D.combos.filter((c) => c.ref === prox).slice(0, 3) : [];
   return `<header class="topo dia-cab"><button data-a="dia" data-v="-1" aria-label="Dia anterior">‹</button>
       <div><h1>${hoje ? `Hoje: ${esc(textoTreino(dia))}` : DIAS[diaSemana(dia)]}</h1><p class="suave">${hoje ? DIAS[diaSemana(dia)] + ', ' : ''}${dataBR(dia)}${hoje ? '' : ` · ${esc(textoTreino(dia))}`}${treinoDe(dia).prova ? ' · 📚 prova' : ''}</p></div>
       <button data-a="dia" data-v="1" aria-label="Próximo dia" ${hoje ? 'disabled' : ''}>›</button></header>
     ${hoje ? '' : '<button class="btn azul" data-a="dia" data-v="0" style="margin-bottom:14px">Voltar para hoje</button>'}
     <section class="card painel">${barraMeta('p', '🍗 Proteína', t.p, m.prot, 'g')}${barraMeta('kcal', '🔥 Calorias', t.kcal, m.kcal, 'kcal')}
-      <p class="suave">Carbo ${fmt(t.c)} g · Gordura ${fmt(t.g)} g${peso ? `<br>⚖️ <b>${fmt(peso.kg, 1)} kg</b>${peso.sinal ? ` · ${peso.sinal}` : ''} · <span class="t-${peso.c}">${peso.t}</span>` : ''}</p></section>${placarDia()}
+      <p class="suave">Carbo ${fmt(t.c)} g · Gordura ${fmt(t.g)} g${regs.length ? `<br>Fibra ${fmt(x.f.v)} g · Açúcar ad. ${fmt(x.aa.v)} g · Sódio ${fmt(x.na.v)} mg` : ''}${peso ? `<br>⚖️ <b>${fmt(peso.kg, 1)} kg</b>${peso.sinal ? ` · ${peso.sinal}` : ''} · <span class="t-${peso.c}">${peso.t}</span>` : ''}</p></section>${placarDia()}${cartaoAgua()}
     ${hoje ? cartaoHojeTem() : ''}${cartaoFalta(t, m)}${hoje ? cartaoFome() : ''}
     ${rapidos.length ? `<section class="card"><h2>⚡ ${REFEICOES[prox].nome} com 1 toque</h2>${rapidos.map((c) => `<button class="btn lado" data-a="usar-combo" data-v="${esc(c.id)}"><span>${esc(c.nome)}</span><small>${resumoMacros(somar(c.itens.map(parteCombo)))}</small></button>`).join('')}</section>` : ''}
     ${Object.entries(REFEICOES).map(([k, r]) => {
@@ -75,25 +75,28 @@ function telaHoje() {
     if (!l.length && k === 'livre') return '';
     return `<section class="card refeicao"><div class="ref-cab"><span class="ico">${r.ico}</span><div><h2>${r.nome}</h2>${l.length ? `<p class="suave">${resumoMacros(somar(l))}</p>` : '<p class="suave">Nada ainda</p>'}</div>
       <button class="mais" data-a="add-ref" data-v="${k}" aria-label="Adicionar em ${r.nome}">+</button></div>
-      ${l.map((x) => `<button class="reg" data-a="editar-reg" data-v="${esc(x.id)}"><span>${x.qtd === 1 ? '' : `<b>${fmtQtd(x.qtd)}×</b> `}${esc(x.nome)}<small>${[x.lugar, x.nota].filter(Boolean).map(esc).join(' · ')}</small></span><em>${fmt(x.kcal * x.qtd)} kcal<small>${fmt(x.p * x.qtd)} g</small></em></button>`).join('')}
+      ${l.map((x) => `<button class="reg" data-a="editar-reg" data-v="${esc(x.id)}"><span>${x.qtd === 1 ? '' : `<b>${fmtQtd(x.qtd)}×</b> `}${selo(x)}${esc(x.nome)}<small>${[x.lugar, x.nota].filter(Boolean).map(esc).join(' · ')}</small></span><em>${fmt(x.kcal * x.qtd)} kcal<small>${fmt(x.p * x.qtd)} g</small></em></button>`).join('')}
       ${l.length && k !== 'lanche' ? escalaFome(dia, k) : ''}${l.length > 1 ? `<button class="btn fino" data-a="virar-combo" data-v="${k}">💾 Salvar como combo</button>` : ''}</section>`;
   }).join('')}`;
 }
 
 // Editar ou apagar algo que já foi registrado
 async function editarReg(id) {
-  const r = D.registros.find((x) => x.id === id);
-  const v = await abrirDialogo(`<h2>${esc(r.nome)}</h2>${r.nota ? `<p>${esc(r.nota)}</p>` : ''}
+  const r = D.registros.find((x) => x.id === id), tags = tagsDe(r), ex = extrasDe(r);
+  const v = await abrirDialogo(`<h2>${selo(r)}${esc(r.nome)}</h2>${r.nota ? `<p>${esc(r.nota)}</p>` : ''}
     ${campoQtd(r.qtd)}<label>Refeição<select id="f-ref">${opcoesRef(r.ref)}</select></label>
-    <details><summary>Corrigir os números</summary>${camposMacros(r, 'Valores de 1 porção')}</details>
+    <details><summary>Corrigir os números</summary>${camposMacros(r, 'Valores de 1 porção')}</details>${camposExtras(ex)}${campoTags(tags)}
     <button class="btn forte centro" data-r="salvar">Salvar</button><button class="btn perigo centro" data-r="apagar">Apagar</button><button class="btn centro" data-r="">Cancelar</button>`,
-  (x) => x !== 'salvar' || (lerQtd() !== null && lerMacros() !== null));
+  (x) => x !== 'salvar' || (lerQtd() !== null && lerMacros() !== null && lerExtras() !== null));
   if (!v) return;
   if (v === 'apagar') {
     const i = D.registros.indexOf(r);
     D.registros.splice(i, 1); salvar(); desenhar();
     return avisar('Apagado.', '', () => { D.registros.splice(i, 0, r); salvar(); desenhar(); });
   }
+  const novas = lerTags(), nx = lerExtras();
+  if (!mesmasTags(novas, tags)) r.tags = novas;
+  if (!mesmosExtras(nx, ex)) r.x = nx;
   Object.assign(r, { qtd: lerQtd(), ref: $('#f-ref').value, ...lerMacros() });
   salvar(); desenhar(); avisar('Salvo!', 'bom');
 }
@@ -118,15 +121,15 @@ function telaItens() {
 }
 
 function linhaItem(e, comLugar) {
-  return `<div class="item"><button data-a="abrir-item" data-v="${esc(e.id)}"><b>${esc(e.nome)}</b><small>${comLugar ? esc(e.lugar) + ' · ' : ''}${resumoMacros(e)}</small></button>
+  return `<div class="item"><button data-a="abrir-item" data-v="${esc(e.id)}"><b>${selo(e)}${esc(e.nome)}</b><small>${comLugar ? esc(e.lugar) + ' · ' : ''}${resumoMacros(e)}</small></button>
     <button class="mais" data-a="add-item" data-v="${esc(e.id)}" aria-label="Registrar 1 ${esc(e.nome)}">+</button></div>`;
 }
 // Os nomes do campus são em inglês: a busca também entende português
-const TRADUCAO = { cogumelo: 'mushroom', camarao: 'shrimp', peixe: 'fish', salmao: 'salmon', atum: 'tuna', queijo: 'cheese', cebola: 'onion', tomate: 'tomato', cenoura: 'carrot', salada: 'salad', sopa: 'soup', maca: 'apple', laranja: 'orange', abacaxi: 'pineapple', morango: 'strawberr', azeitona: 'olive', pepino: 'cucumber', abacate: 'avocado', couve: 'kale', milho: 'corn', frango: 'chicken', iogurte: 'yogurt', arroz: 'rice', batata: 'potato', pure: 'mashed', brocolis: 'broccoli', pao: 'roll', peru: 'turkey', porco: 'pork', feijao: 'beans', linguica: 'sausage', salsicha: 'sausage', carne: 'beef', almondega: 'meatball', macarrao: 'spaghetti', espaguete: 'spaghetti', molho: 'marinara', vagem: 'green beans', sanduiche: 'sandwich', leite: 'achocolatado', chocolate: 'achocolatado' };
+const TRADUCAO = { aveia: 'oat', azeite: 'oil', castanha: 'nuts', cogumelo: 'mushroom', camarao: 'shrimp', peixe: 'fish', salmao: 'salmon', atum: 'tuna', queijo: 'cheese', cebola: 'onion', tomate: 'tomato', cenoura: 'carrot', salada: 'salad', sopa: 'soup', maca: 'apple', laranja: 'orange', abacaxi: 'pineapple', morango: 'strawberr', azeitona: 'olive', pepino: 'cucumber', abacate: 'avocado', couve: 'kale', milho: 'corn', frango: 'chicken', iogurte: 'yogurt', arroz: 'rice', batata: 'potato', pure: 'mashed', brocolis: 'broccoli', pao: 'roll', peru: 'turkey', porco: 'pork', feijao: 'beans', linguica: 'sausage', salsicha: 'sausage', carne: 'beef', almondega: 'meatball', macarrao: 'spaghetti', espaguete: 'spaghetti', molho: 'marinara', vagem: 'green beans', sanduiche: 'sandwich', leite: 'achocolatado', chocolate: 'achocolatado' };
 const acha = (nome, p) => nome.includes(p) || (p.length > 2 && Object.entries(TRADUCAO).some(([pt, en]) => pt.startsWith(p) && nome.includes(en)));
 function listaItens() {
   const palavras = semAcento(busca).split(/\s+/).filter(Boolean), cafe = refAtual() === 'cafe';
-  const l = D.itens.filter((e) => (!lugarFiltro || (lugarFiltro === LUGAR_MEU ? !LUGARES.includes(e.lugar) : e.lugar === lugarFiltro))
+  const l = todosItens().filter((e) => (!lugarFiltro || (lugarFiltro === LUGAR_MEU ? !LUGARES.includes(e.lugar) : e.lugar === lugarFiltro))
     && palavras.every((p) => acha(semAcento(`${e.nome} ${e.lugar}`), p)));
   if (!l.length) return '<section class="card"><p>Nenhum item encontrado. Você pode criar um abaixo.</p></section>';
   // no café, os itens de café vêm primeiro; nas outras refeições, por último
@@ -168,8 +171,8 @@ function lerMacros() {
 }
 
 async function abrirItem(id) {
-  const e = porcaoAberta = acharItem(id);
-  const p = abrirDialogo(`<h2>${esc(e.nome)}</h2><p>${esc(e.lugar)} · carbo ${fmt(e.c, 1)} g · gordura ${fmt(e.g, 1)} g</p>${campoQtd(1)}
+  const e = porcaoAberta = acharItem(id), troca = sugerirTroca(e, refAtual()), tags = tagsDe(e);
+  const p = abrirDialogo(`<h2>${selo(e)}${esc(e.nome)}</h2><p>${esc(e.lugar)} · carbo ${fmt(e.c, 1)} g · gordura ${fmt(e.g, 1)} g${textoExtras(e)}${tags.length ? `\n🏷️ ${tags.map((t) => ETIQUETAS[t]).join(', ')}` : ''}</p>${dicaTroca(troca)}${campoQtd(1)}
     <label>Refeição<select id="f-ref">${opcoesRef(refAtual())}</select></label>
     <button class="btn forte centro" data-r="ok">Registrar</button><button class="btn centro" data-r="editar">✏️ Editar item</button><button class="btn centro" data-r="">Cancelar</button>`,
   (x) => x !== 'ok' || lerQtd() !== null);
@@ -177,6 +180,7 @@ async function abrirItem(id) {
   const v = await p;
   porcaoAberta = null;
   if (v === 'editar') return formItem(e);
+  if (v === 'troca') return abrirTroca(troca, refAtual());
   if (v === 'ok') adicionar([{ ...e, qtd: lerQtd() }], $('#f-ref').value, 'item', e.nome);
 }
 
@@ -192,40 +196,55 @@ function depoisDeRegistrar(ids, txt) {
   const bateu = dia === iso() && p >= meta && p - somar(meus).p < meta;
   const livres = temLivre(meus) ? livresDaSemana(segundaDe(dia)) : 0;
   const volta = () => { D.registros = D.registros.filter((r) => !ids.includes(r.id)); D.medalhas = medalhas; salvar(); desenhar(); };
-  if (livres > LIVRES_SEMANA) avisar(`${livres}ª refeição livre da semana. O limite é ${LIVRES_SEMANA}.`, 'ruim', volta);
+  // item C ou D: oferece algo melhor do mesmo lugar
+  const antigo = meus.length === 1 && meus[0].fonte !== 'analise' ? meus[0] : null, melhor = antigo && sugerirTroca(antigo, antigo.ref);
+  if (melhor && !bateu) {
+    const trocar = () => {
+      const novo = registrar([{ ...paraRegistro(melhor), qtd: 1 }], { data: antigo.data, ref: antigo.ref, fonte: melhor.cadastrado ? 'item' : 'cardapio' });
+      if (!novo) return;
+      D.registros = D.registros.filter((r) => r !== antigo && r.id !== antigo.id);
+      salvar(); desenhar();
+      avisar(`Trocado por ${nomePrato(melhor)}!`, 'bom', () => { D.registros = D.registros.filter((r) => !novo.includes(r.id)); D.registros.push(antigo); salvar(); desenhar(); });
+    };
+    avisar(`Registrado. 💡 Melhor: ${nomePrato(melhor)}`, '', volta, trocar);
+  } else if (livres > LIVRES_SEMANA) avisar(`${livres}ª refeição livre da semana. O limite é ${LIVRES_SEMANA}.`, 'ruim', volta);
   else avisar(bateu ? '🍗 Proteína do dia batida!' : txt, 'bom', volta);
   if (bateu) { confete(innerWidth / 2, innerHeight / 3, 60, 240); navigator.vibrate?.([60, 60, 120]); }
   festaMedalhas();
 }
 
 async function formItem(e) {
-  const lugares = [...LUGARES, LUGAR_MEU], lug = e ? e.lugar : lugarFiltro || LUGAR_MEU;
+  const lugares = [...LUGARES, LUGAR_MEU], lug = e ? e.lugar : lugarFiltro || LUGAR_MEU, tags = e ? tagsDe(e) : [], ex = e ? extrasDe(e) : {};
   if (!lugares.includes(lug)) lugares.push(lug);
   const quando = { sempre: 'Qualquer hora', cafe: 'Café', refeicao: 'Almoço e jantar' };
   const v = await abrirDialogo(`<h2>${e ? 'Editar item' : 'Item novo'}</h2>
-    <label>Nome<input id="f-nome" type="text" maxlength="60" value="${esc(e?.nome || '')}" placeholder="ex.: Whey 1 scoop"></label>
+    <label>Nome<input id="f-nome" type="text" maxlength="60" value="${esc(e?.nome || '')}" placeholder="ex.: Sanduíche de frango"></label>
     <div class="grade dois"><label>Lugar<select id="f-lugar">${lugares.map((l) => `<option ${l === lug ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       <label>Quando sugerir<select id="f-quando">${Object.entries(quando).map(([k, n]) => `<option value="${k}" ${k === (e?.quando || 'sempre') ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
-    ${camposMacros(e, 'Valores de 1 porção')}
+    ${camposMacros(e, 'Valores de 1 porção')}${camposExtras(ex)}${campoTags(tags)}${e ? '' : '<p class="suave">Sem escolher etiquetas, o app tenta adivinhar pelo nome.</p>'}
     <button class="btn forte centro" data-r="ok">Salvar</button>${e ? '<button class="btn perigo centro" data-r="apagar">Apagar item</button>' : ''}<button class="btn centro" data-r="">Cancelar</button>`,
   (x) => {
     if (x !== 'ok') return true;
     if (!$('#f-nome').value.trim()) { avisar('Dê um nome para o item.', 'ruim'); return false; }
-    return lerMacros() !== null;
+    return lerMacros() !== null && lerExtras() !== null;
   });
   if (!v) return;
   if (v === 'apagar') {
     if (!(await perguntar('Apagar item?', `${e.nome} sai da lista. O que você já registrou e os seus combos continuam iguais.`, 'Apagar'))) return;
-    for (const c of D.combos) c.itens = c.itens.map((x) => (x.item === e.id ? soNumeros({ ...e, qtd: x.qtd }) : x));
+    for (const c of D.combos) c.itens = c.itens.map((x) => (x.item === e.id ? soNumeros({ ...e, tags, x: ex, qtd: x.qtd }) : x));
     D.itens = D.itens.filter((x) => x !== e);
+    if (ITENS_NOVOS.some((x) => x.id === e.id)) D.itensApagados.push(e.id);
     salvar(); desenhar(); return avisar('Item apagado.');
   }
   const novo = { nome: $('#f-nome').value.trim(), lugar: $('#f-lugar').value, quando: $('#f-quando').value, ...lerMacros() };
-  if (e) Object.assign(e, novo); else D.itens.push({ id: novoId(), ...novo });
+  const novas = lerTags(), nx = lerExtras();
+  if (!mesmasTags(novas, tags)) novo.tags = novas;
+  if (!mesmosExtras(nx, ex) || (e && novo.kcal !== e.kcal && Object.keys(nx).length)) novo.x = nx;
+  if (e) editarItem(e, novo); else D.itens.push({ id: novoId(), ...novo });
   if (!e) { busca = ''; lugarFiltro = novo.lugar; }
   salvar(); desenhar(); avisar('Item salvo!', 'bom');
 }
-const soNumeros = ({ nome, lugar, kcal, p, c, g, qtd }) => ({ nome, lugar, kcal, p, c, g, qtd });
+const soNumeros = ({ nome, lugar, kcal, p, c, g, qtd, tags, x }) => ({ nome, lugar, kcal, p, c, g, qtd, ...(tags ? { tags } : {}), ...(x ? { x } : {}) });
 
 /* ---------- Combos ---------- */
 function telaCombos() {
@@ -250,7 +269,7 @@ async function formCombo(c, novo) {
     <label>Nome<input id="f-nome" type="text" maxlength="60" value="${esc(c.nome)}" placeholder="ex.: Almoço rápido"></label>
     <label>Refeição<select id="f-ref">${opcoesRef(c.ref)}</select></label>
     <div id="pedacos">${pedacosCombo()}</div>
-    <label>Adicionar item<select data-c="combo-add"><option value="">Escolher...</option>${[...new Set(D.itens.map((e) => e.lugar))].map((l) => `<optgroup label="${esc(l)}">${D.itens.filter((e) => e.lugar === l).map((e) => `<option value="${esc(e.id)}">${esc(e.nome)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+    <label>Adicionar item<select data-c="combo-add"><option value="">Escolher...</option>${[...new Set(todosItens().map((e) => e.lugar))].map((l) => `<optgroup label="${esc(l)}">${todosItens().filter((e) => e.lugar === l).map((e) => `<option value="${esc(e.id)}">${esc(e.nome)}</option>`).join('')}</optgroup>`).join('')}</select></label>
     <button class="btn forte centro" data-r="ok">Salvar combo</button>${novo ? '' : '<button class="btn perigo centro" data-r="apagar">Apagar combo</button>'}<button class="btn centro" data-r="">Cancelar</button>`,
   (x) => {
     if (x !== 'ok') return true;
@@ -287,6 +306,7 @@ function virarCombo(ref) {
 function telaAjustes() {
   const campo = (k, nome) => `<label>${nome}<input type="text" inputmode="numeric" maxlength="4" data-c="meta" data-k="${k}" value="${D.metas[k]}"></label>`;
   return `<header class="topo"><h1>Ajustes</h1></header>
+    <button class="btn" data-a="aba" data-v="perfil" style="margin-bottom:14px">❤️ Meu perfil de saúde</button>
     <section class="card"><h2>🎯 Metas do dia</h2><p class="suave">Mudar aqui vale de hoje em diante. Os dias passados não mudam.<br>${S ? '🔗 Ligado ao Dario Bombado: o treino do dia escolhe a meta.' : 'Sem dados do Dario Bombado ainda: de segunda a sexta vale a meta de treino. Abra o app de treino uma vez para ligar os dois.'}</p>
       <div class="grade">${campo('treino', 'kcal com treino')}${campo('descanso', 'kcal descanso')}${campo('prot', 'Proteína (g)')}</div></section>
     ${cartoesCardapio()}${cartaoConta()}<section class="card"><h2>💾 Backup</h2>
@@ -331,17 +351,17 @@ async function importar(arquivo) {
 /* ============================================================
    AVISOS, JANELAS E DESENHO DA TELA
    ============================================================ */
-let relogioAviso, desfazer = null;
-// tipo: '' | bom | ruim. Com a função volta, aparece o botão Desfazer.
-function avisar(txt, tipo = '', volta = null) {
+let relogioAviso, desfazer = null, trocarPor = null;
+// tipo: '' | bom | ruim. Com a função volta, aparece o botão Desfazer; com troca, o botão Trocar.
+function avisar(txt, tipo = '', volta = null, troca = null) {
   const a = $('#aviso');
-  desfazer = volta;
-  a.innerHTML = `<span>${esc(txt)}</span>${volta ? '<button data-a="desfazer">Desfazer</button>' : ''}`;
+  desfazer = volta; trocarPor = troca;
+  a.innerHTML = `<span>${esc(txt)}</span>${troca ? '<button class="sim" data-a="trocar">Trocar</button>' : ''}${volta ? '<button data-a="desfazer">Desfazer</button>' : ''}`;
   a.className = `ver ${tipo} ${volta ? 'acao' : ''}`;
   // dentro da janela aberta, senão ele ficaria escondido atrás dela
   ($('#dialogo').open ? $('#dialogo') : document.body).append(a);
   clearTimeout(relogioAviso);
-  relogioAviso = setTimeout(() => { a.className = ''; }, volta ? 5000 : 2800);
+  relogioAviso = setTimeout(() => { a.className = ''; }, troca ? 9000 : volta ? 5000 : 2800);
 }
 
 // Abre uma janela e devolve o valor do botão tocado ('' se cancelar).
@@ -365,8 +385,8 @@ function abrirDialogo(html, pode = () => true) {
 const perguntar = async (titulo, texto, sim) => (await abrirDialogo(`<h2>${esc(titulo)}</h2><p>${esc(texto)}</p>
   <button class="btn forte centro" data-r="sim">${esc(sim)}</button><button class="btn centro" data-r="">Cancelar</button>`)) === 'sim';
 
-const TELAS = { hoje: telaHoje, registrar: telaRegistrar, cardapio: telaCardapio, evolucao: telaEvolucao, medalhas: telaMedalhas, resumos: telaResumos, ajustes: telaAjustes };
-const ABA_MAE = { medalhas: 'evolucao', resumos: 'evolucao' }; // telas sem botão próprio
+const TELAS = { hoje: telaHoje, registrar: telaRegistrar, cardapio: telaCardapio, evolucao: telaEvolucao, medalhas: telaMedalhas, resumos: telaResumos, ajustes: telaAjustes, perfil: telaPerfil };
+const ABA_MAE = { medalhas: 'evolucao', resumos: 'evolucao', perfil: 'ajustes' }; // telas sem botão próprio
 function desenhar(proTopo) {
   const y = scrollY;
   $('#app').innerHTML = TELAS[aba]();
@@ -382,10 +402,22 @@ function desenhar(proTopo) {
    O QUE CADA BOTÃO FAZ (data-a="...")
    ============================================================ */
 const ACOES = {
-  aba: (d) => { if (d.v === 'registrar') refEscolhida = null; if (d.v === 'cardapio') refCard = null; if (d.v === 'evolucao') semanaEv = null; aba = d.v; desenhar(true); },
+  aba: (d) => { if (trocarPor) $('#aviso').className = ''; if (d.v === 'registrar') refEscolhida = null; if (d.v === 'cardapio') refCard = null; if (d.v === 'evolucao') semanaEv = null; aba = d.v; desenhar(true); },
   dia: (d) => { const n = +d.v ? somaDias(dia, +d.v) : iso(); if (n <= iso()) { dia = n; desenhar(true); } },
   'add-ref': (d) => { refEscolhida = d.v; aba = 'registrar'; if (modoReg === 'colar') modoReg = 'itens'; desenhar(true); },
   'ver-nota': verNota,
+  agua: (d) => beber(+d.v),
+  trocar: () => { const f = trocarPor; trocarPor = desfazer = null; f?.(); },
+  tag: (d, b) => {
+    b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+    b.closest('.editor-tags').querySelector('summary small').textContent = lerTags().map((t) => ETIQUETAS[t]).join(', ') || 'nenhuma';
+  },
+  'tag-previa': (d, b) => {
+    const x = previa[d.i], liga = !x.tags.includes(d.v);
+    x.tags = liga ? [...x.tags, d.v] : x.tags.filter((t) => t !== d.v);
+    b.setAttribute('aria-pressed', liga);
+    b.closest('.editor-tags').querySelector('summary small').textContent = x.tags.map((t) => ETIQUETAS[t]).join(', ') || 'nenhuma';
+  },
   livre: formLivre,
   fome: (d) => {
     const x = (D.fome[dia] ||= {}), v = +d.v;
@@ -442,6 +474,7 @@ const ACOES = {
     lerColado();
   },
   'ler-analise': lerColado,
+  'copiar-formato': copiarFormato,
   'tirar-previa': (d) => { previa.splice(d.i, 1); if (!previa.length) previa = null; desenhar(); },
   'confirmar-previa': confirmarPrevia,
   'cancelar-previa': () => { previa = null; desenhar(true); },
@@ -456,7 +489,7 @@ const ACOES = {
 };
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-a]');
-  if (b) ACOES[b.dataset.a](b.dataset);
+  if (b) ACOES[b.dataset.a](b.dataset, b);
 });
 document.addEventListener('focusin', (ev) => { if (ev.target.matches('input[inputmode]')) ev.target.select(); });
 document.addEventListener('input', (ev) => {
@@ -512,10 +545,11 @@ buscarDia();
 festaMedalhas().then(resumoAutomatico);
 navigator.storage?.persist?.().catch(() => {}); // pede ao Android para não apagar os dados sozinho
 if ('serviceWorker' in navigator) {
-  const tinha = !!navigator.serviceWorker.controller;
+  let tinha = !!navigator.serviceWorker.controller;
   let recarregando = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!tinha || recarregando) return;
+    if (!tinha) { tinha = true; return; } // primeira instalação: nada para trocar
+    if (recarregando) return;
     recarregando = true;
     const d = document.querySelector('dialog[open]');
     if (d) d.addEventListener('close', () => location.reload(), { once: true });
